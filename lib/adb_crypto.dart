@@ -71,7 +71,8 @@ class AdbCrypto {
   }
 
   static Uint8List convertRsaPublicKeyToAdbFormat(RSAPublicKey publicKey) {
-    assert(publicKey.modulus != null && publicKey.publicExponent != null, 'invalid public key');
+    assert(publicKey.modulus != null && publicKey.publicExponent != null,
+        'invalid public key');
     BigInt r32 = BigInt.zero.setBit(32);
     BigInt n = publicKey.modulus!;
     BigInt r = BigInt.zero.setBit(KEY_LENGTH_WORDS * 32);
@@ -90,7 +91,9 @@ class AdbCrypto {
     Uint8List nData2 = Uint8List.fromList(nDataList);
 
     nData2.buffer.asByteData().setUint32(0, KEY_LENGTH_WORDS, Endian.little);
-    nData2.buffer.asByteData().setUint32(4, (n0inv * BigInt.from(-1)).toInt(), Endian.little);
+    nData2.buffer
+        .asByteData()
+        .setUint32(4, (n0inv * BigInt.from(-1)).toInt(), Endian.little);
 
     return nData2;
   }
@@ -108,8 +111,10 @@ class AdbCrypto {
   }
 
   Uint8List signAdbTokenPayload(Uint8List payload) {
-    final paddedPayload = Uint8List.fromList([...SIGNATURE_PADDING, ...payload]);
-    final engine = RSAEngine()..init(true, PrivateKeyParameter<RSAPrivateKey>(_keyPair.privateKey));
+    final paddedPayload =
+        Uint8List.fromList([...SIGNATURE_PADDING, ...payload]);
+    final engine = RSAEngine()
+      ..init(true, PrivateKeyParameter<RSAPrivateKey>(_keyPair.privateKey));
     final signature = engine.process(paddedPayload);
     if (signature.length == KEY_LENGTH_BYTES) {
       return signature;
@@ -119,7 +124,8 @@ class AdbCrypto {
     }
 
     final out = Uint8List(KEY_LENGTH_BYTES);
-    out.setRange(KEY_LENGTH_BYTES - signature.length, KEY_LENGTH_BYTES, signature);
+    out.setRange(
+        KEY_LENGTH_BYTES - signature.length, KEY_LENGTH_BYTES, signature);
     return out;
   }
 
@@ -139,7 +145,8 @@ class AdbCrypto {
     );
 
     final pair = keyGen.generateKeyPair();
-    return AsymmetricKeyPair<RSAPublicKey, RSAPrivateKey>(pair.publicKey, pair.privateKey);
+    return AsymmetricKeyPair<RSAPublicKey, RSAPrivateKey>(
+        pair.publicKey, pair.privateKey);
   }
 
   static AsymmetricKeyPair<RSAPublicKey, RSAPrivateKey> keyPairFromStorageMap(
@@ -176,9 +183,17 @@ class AdbCrypto {
 
   static String _encodeBigIntHex(BigInt value) => value.toRadixString(16);
 
+  static Uint8List intToBytes32EndianLittle(int size) {
+    ByteData d = ByteData(4);
+    d.setInt32(0, size, Endian.little);
+    return d.buffer.asUint8List();
+  }
+
   static BigInt _decodeBigIntHex(dynamic value) {
     if (value is! String || value.isEmpty) {
-      throw ArgumentError('Stored RSA key value must be a non-empty hex string');
+      throw ArgumentError(
+        'Stored RSA key value must be a non-empty hex string',
+      );
     }
     return BigInt.parse(value, radix: 16);
   }

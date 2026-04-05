@@ -36,9 +36,12 @@ class AdbConnection {
   /// Only valid after a connection has been established.
   int? maxData;
 
-  final StreamController<AdbMessage> _adbStreamController = StreamController<AdbMessage>.broadcast();
-  final StreamController<bool> _socketConnectedController = StreamController<bool>.broadcast();
-  final StreamController<bool> _adbConnectedController = StreamController<bool>.broadcast();
+  final StreamController<AdbMessage> _adbStreamController =
+      StreamController<AdbMessage>.broadcast();
+  final StreamController<bool> _socketConnectedController =
+      StreamController<bool>.broadcast();
+  final StreamController<bool> _adbConnectedController =
+      StreamController<bool>.broadcast();
 
   Stream<bool> get onConnectionChanged => _adbConnectedController.stream;
 
@@ -88,7 +91,8 @@ class AdbConnection {
     }
     try {
       // Create socket connection
-      _socket = await Socket.connect(InternetAddress(ip), port, timeout: const Duration(seconds: 1))
+      _socket = await Socket.connect(InternetAddress(ip), port,
+          timeout: const Duration(seconds: 1))
         ..setOption(SocketOption.tcpNoDelay, true);
 
       // Add socket listener
@@ -115,8 +119,8 @@ class AdbConnection {
       });
 
       await _socketConnectedSubscription?.cancel();
-      _socketConnectedSubscription =
-          _socketConnectedController.stream.listen((connected) => connected ? {} : _adbConnectedController.add(false));
+      _socketConnectedSubscription = _socketConnectedController.stream.listen(
+          (connected) => connected ? {} : _adbConnectedController.add(false));
 
       // Send connection init
       await _connectAdb();
@@ -187,19 +191,23 @@ class AdbConnection {
       var payloadLength = byteData.getUint32(12, Endian.little);
       var checksum = byteData.getUint32(16, Endian.little);
       var magic = byteData.getUint32(20, Endian.little);
-      if (internalBuffer.length < AdbProtocol.ADB_HEADER_LENGTH + payloadLength) {
+      if (internalBuffer.length <
+          AdbProtocol.ADB_HEADER_LENGTH + payloadLength) {
         _inputBuffer.addAll(internalBuffer);
         break;
       }
       List<int>? payload;
       if (payloadLength > 0) {
-        payload = internalBuffer.sublist(AdbProtocol.ADB_HEADER_LENGTH, AdbProtocol.ADB_HEADER_LENGTH + payloadLength);
-        internalBuffer = internalBuffer.sublist(AdbProtocol.ADB_HEADER_LENGTH + payloadLength);
-        _adbStreamController
-            .add(AdbMessage(command, arg0, arg1, payloadLength, checksum, magic, Uint8List.fromList(payload)));
+        payload = internalBuffer.sublist(AdbProtocol.ADB_HEADER_LENGTH,
+            AdbProtocol.ADB_HEADER_LENGTH + payloadLength);
+        internalBuffer = internalBuffer
+            .sublist(AdbProtocol.ADB_HEADER_LENGTH + payloadLength);
+        _adbStreamController.add(AdbMessage(command, arg0, arg1, payloadLength,
+            checksum, magic, Uint8List.fromList(payload)));
       } else {
         internalBuffer = internalBuffer.sublist(AdbProtocol.ADB_HEADER_LENGTH);
-        final message = AdbMessage(command, arg0, arg1, payloadLength, checksum, magic);
+        final message =
+            AdbMessage(command, arg0, arg1, payloadLength, checksum, magic);
         _adbStreamController.add(message);
         if (command == AdbProtocol.CMD_STLS) {
           if (internalBuffer.isNotEmpty) {
@@ -248,10 +256,13 @@ class AdbConnection {
         if (message.arg0 != AdbProtocol.AUTH_TYPE_TOKEN) return;
         // Send the token to the remote peer
         if (_sentSignature) {
-          await _sendRaw(AdbProtocol.generateAuth(AdbProtocol.AUTH_TYPE_RSA_PUBLIC, crypto.getAdbPublicKeyPayload()));
+          await _sendRaw(AdbProtocol.generateAuth(
+              AdbProtocol.AUTH_TYPE_RSA_PUBLIC,
+              crypto.getAdbPublicKeyPayload()));
         } else if (message.payload != null) {
           await _sendRaw(
-            AdbProtocol.generateAuth(AdbProtocol.AUTH_TYPE_SIGNATURE, crypto.signAdbTokenPayload(message.payload!)),
+            AdbProtocol.generateAuth(AdbProtocol.AUTH_TYPE_SIGNATURE,
+                crypto.signAdbTokenPayload(message.payload!)),
           );
           _sentSignature = true;
         }
@@ -296,14 +307,16 @@ class AdbConnection {
     _socketDataSubscription?.pause();
 
     // Create a SecurityContext with a self-signed certificate from our RSA keypair
-    final securityContext = AdbCertificate.createTransportSecurityContext(crypto.keyPair);
+    final securityContext =
+        AdbCertificate.createTransportSecurityContext(crypto.keyPair);
 
     try {
       // Upgrade the socket to TLS
       final secureSocket = await SecureSocket.secure(
         socket,
         context: securityContext,
-        onBadCertificate: (_) => true, // Accept device's self-signed certificate
+        onBadCertificate: (_) =>
+            true, // Accept device's self-signed certificate
       );
 
       // Clear any plaintext parser state before the TLS socket takes over.
@@ -343,6 +356,10 @@ class AdbConnection {
     return open('shell:');
   }
 
+  Future<AdbStream> openSync() async {
+    return open('sync:');
+  }
+
   /// Opens a new stream to the remote peer,
   /// ensuring that the connection is established and the stream is open.
   Future<AdbStream> open(String destination) async {
@@ -353,7 +370,8 @@ class AdbConnection {
     AdbStream stream = AdbStream(localId, this);
     openStreams[localId] = stream;
     await sendMessage(AdbProtocol.generateOpen(localId, destination));
-    if (await stream.onWriteReady.first.timeout(const Duration(seconds: 10), onTimeout: () => false)) {
+    if (await stream.onWriteReady.first
+        .timeout(const Duration(seconds: 10), onTimeout: () => false)) {
       return stream;
     } else {
       throw Exception('Stream open failed or refused by remote peer');
