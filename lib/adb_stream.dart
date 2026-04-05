@@ -51,7 +51,9 @@ class AdbStream {
   }
 
   Future<bool> writeData(Uint8List data) async {
-    final syncMaxChunkSize = _adbConnection.maxData ?? 4 * 1024 - 64;
+    final syncMaxChunkSize = _adbConnection.maxData == null
+        ? 2 * 1024 - 64
+        : _adbConnection.maxData! - 64;
     int offset = 0;
     while (offset < data.length) {
       final end = min(offset + syncMaxChunkSize, data.length);
